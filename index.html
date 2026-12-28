@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Каких людей искать под $50 млн опцион?</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/golos-text/index.min.css">
+<style>
+:root{
+  --bg:#E9EDF2; --panel:#FFFFFF; --ink:#14203A; --soft:#5A6680; --line:#D3DAE4;
+  --blue:#2B4BD8; --blue-soft:#C9D3FA; --green:#0A7548; --rust:#B8431A;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Golos Text Variable","Golos Text","Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.app{max-width:1440px;min-width:1120px;min-height:100vh;margin:0 auto;padding:14px 24px;display:grid;grid-template-columns:310px 1fr;grid-template-rows:auto 1fr auto;gap:12px 16px}
+header{grid-column:1/-1;display:flex;align-items:baseline;gap:20px}
+h1{white-space:nowrap;font-size:32px;line-height:1.1;font-weight:750;letter-spacing:-.02em;margin:0}
+header p{margin:0;color:var(--soft)}
+h2{font-size:16px;font-weight:650;margin:0 0 5px}
+
+.inputs{background:var(--ink);color:#fff;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:13px}
+.field label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px;color:#C4CDE0}
+.field output{color:#fff;font-weight:650;font-size:17px;white-space:nowrap}
+select{width:100%;padding:11px 12px;border-radius:9px;border:0;background:#fff;color:var(--ink);font-family:inherit;font-size:16px;font-weight:650;cursor:pointer}
+input[type=range]{width:100%;margin:0;accent-color:#8FA5FF;cursor:pointer}
+select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #8FA5FF;outline-offset:2px}
+.hint{font-size:13px;line-height:1.4;color:#A6B2CA;margin:6px 0 0}
+.source{margin-top:auto;font-size:13px;line-height:1.4;color:#A6B2CA}
+.source a{color:#C9D3FA}
+
+.result{display:grid;grid-template-rows:auto 1fr;background:var(--panel);border-radius:14px;padding:14px 22px 8px;min-height:330px}
+.verdict{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:end;padding-bottom:12px}
+.verdict strong{display:block;font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.015em}
+.verdict.yes strong{color:var(--green)} .verdict.no strong{color:var(--rust)}
+.verdict span.why{display:block;margin-top:4px;color:var(--soft)}
+dl{display:flex;gap:26px;margin:0}
+dl div{display:flex;flex-direction:column-reverse}
+dt{font-size:13px;color:var(--soft);white-space:nowrap} dd{margin:0;font-size:20px;font-weight:650;white-space:nowrap}
+#chart{position:relative;min-height:220px}
+#chart svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:8px;padding:7px 10px;font-size:13px;line-height:1.45;white-space:nowrap;display:none}
+
+.search{grid-column:1/-1;background:var(--panel);border-radius:14px;padding:14px 22px;display:grid;grid-template-columns:1.1fr 1fr 1.5fr;gap:28px;font-size:14px}
+.search ul{list-style:none;margin:0;padding:0}
+.search li{display:flex;justify-content:space-between;gap:14px;padding:3px 0;border-bottom:1px solid var(--line)}
+.search li:last-child{border:0}
+.search li span{color:var(--soft)} .search li b{font-weight:650;text-align:right}
+code{display:block;background:var(--bg);border-radius:9px;padding:8px 12px;font:12.5px/1.45 ui-monospace,Consolas,Menlo,monospace;overflow-wrap:anywhere}
+.btns{display:flex;gap:10px;margin-top:10px}
+.btns a,.btns button{font-family:inherit;font-size:14px;font-weight:600;line-height:1;padding:9px 14px;border-radius:8px;border:1.5px solid var(--blue);cursor:pointer;text-decoration:none;white-space:nowrap}
+.btns a{background:var(--blue);color:#fff}.btns button{background:#fff;color:var(--blue)}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Каких людей искать под $50 млн опцион?</h1>
+    <p>Выберите компанию и дату прихода, остальное посчитаем</p>
+  </header>
+
+  <section class="inputs" aria-label="Параметры">
+    <div class="field"><label for="co">Компания</label><select id="co"></select></div>
+    <div class="field"><label for="join">Когда пришёл <output id="joinOut"></output></label><input type="range" id="join"></div>
+    <div class="field"><label for="work">Проработал <output id="workOut"></output></label><input type="range" id="work" min="1"></div>
+    <div class="field"><label for="pack">Пакет при выдаче <output id="packOut"></output></label><input type="range" id="pack" min="0.5" max="15" step="0.5" value="2"><p class="hint" id="packHint"></p></div>
+    <p class="source" id="source"></p>
+  </section>
+
+  <section class="result" aria-live="polite">
+    <div class="verdict" id="verdict"><div><strong id="vMain"></strong><span class="why" id="vWhy"></span></div>
+      <dl><div><dt>весь пакет сейчас</dt><dd id="kFull"></dd></div><div><dt>рост с даты прихода</dt><dd id="kGrow"></dd></div><div><dt>отработано</dt><dd id="kVest"></dd></div></dl>
+    </div>
+    <div id="chart"><svg role="img" aria-label="График стоимости пакета"></svg><div class="tip" id="tip"></div></div>
+  </section>
+
+  <section class="search">
+    <div><h2 id="sTitle">Кого искать</h2><ul id="sList"></ul></div>
+    <div><h2>Сколько нужно проработать</h2><ul id="sYears"></ul></div>
+    <div><h2>Готовый запрос</h2><code id="query"></code><div class="btns"><a id="open" target="_blank" rel="noopener">Открыть в Google</a><button id="copy" type="button">Скопировать</button></div></div>
+  </section>
+</main>
+
+<script>
+// p – оценки в $ млрд; у Anthropic p – цена акции для сотрудников в $, v – оценка компании в $ млрд
+const D = {
+  anthropic:{name:'Anthropic', q:'"Anthropic"', v:[['2023-05',4.1],['2024-02',18.4],['2025-03',61.5],['2025-09',183],['2026-02',380],['2026-05',965],['2026-11',1100]], last:'IPO, $83 за акцию',
+    src:['цены из проспекта IPO','https://foundinghunt.com/outcomes/anthropic'],
+    p:[['2023-01',.51],['2023-12',1.08],['2024-01',1.30],['2024-12',2.23],['2025-01',3.44],['2025-12',16.7],['2026-01',21.56],['2026-09',68.54],['2026-11',83]]},
+  openai:{name:'OpenAI', q:'"OpenAI"', last:'$852 млрд, выкуп в августе 2026',
+    src:['история оценок OpenAI','https://9to5ai.tech/openai-valuation-history'],
+    p:[['2021-06',14],['2023-04',29],['2024-02',86],['2024-10',157],['2025-03',300],['2025-10',500],['2026-03',852]]},
+  xai:{name:'xAI (теперь SpaceX)', q:'"xAI"', last:'$320 млрд, пересчёт через акции SpaceX по цене IPO',
+    src:['история оценок xAI','https://www.revenuememo.com/p/xai-funding'],
+    p:[['2024-05',24],['2024-12',45],['2025-03',80],['2025-09',200],['2026-01',230],['2026-02',250],['2026-06',320]]},
+  databricks:{name:'Databricks', q:'"Databricks"', last:'$236 млрд, раунд в декабре 2026',
+    src:['история раундов Databricks','https://www.revenuememo.com/p/databricks-funding'],
+    p:[['2019-02',2.75],['2019-10',6.2],['2021-02',28],['2021-08',38],['2023-09',43],['2024-12',62],['2025-09',100],['2025-12',134],['2026-08',190],['2026-12',236]]},
+  cognition:{name:'Cognition (Devin)', q:'("Cognition AI" OR "Cognition Labs")', last:'$78 млрд, раунд в декабре 2026',
+    src:['история раундов Cognition','https://www.revenuememo.com/p/cognition-funding'],
+    p:[['2024-03',.35],['2024-04',2],['2025-03',4],['2025-09',10.2],['2026-05',26],['2026-09',48],['2026-12',78]]},
+  cursor:{name:'Cursor (куплен SpaceX)', q:'("Cursor" OR "Anysphere")', last:'$60 млрд, цена сделки со SpaceX в августе 2026',
+    src:['история раундов Cursor','https://thecitingcompany.com/funding/cursor'],
+    p:[['2024-08',.4],['2024-12',2.6],['2025-06',9.9],['2025-11',29.3],['2026-08',60]]},
+  perplexity:{name:'Perplexity', q:'"Perplexity"', last:'$35 млрд, раунд в декабре 2026',
+    src:['история раундов Perplexity','https://thecitingcompany.com/guides/perplexity-valuation-history'],
+    p:[['2023-04',.121],['2024-01',.52],['2024-04',1],['2024-06',3],['2024-12',9],['2025-05',14],['2025-07',18],['2025-09',20],['2026-12',35]]}
+};
+const UNI='("Moscow State University" OR "MIPT" OR "Higher School of Economics" OR "ITMO" OR "Saint Petersburg State University" OR "Belarusian State University" OR "BSUIR")';
+const GOAL=50, YEARS=48, CLIFF=12;
+const $=id=>document.getElementById(id);
+const M=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+const mi=s=>{const[y,m]=s.split('-').map(Number);return y*12+m-1};
+const NOW=mi('2026-12');
+const mLabel=i=>M[i%12]+' '+Math.floor(i/12);
+const num=(x,d=0)=>x.toLocaleString('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:d});
+const money=x=>x>=1000?'$'+num(x/1000,1)+' млрд':'$'+num(x,x<10?1:0)+' млн';
+const plural=(n,a,b,c)=>{const t=n%100,o=n%10;return t>10&&t<20?c:o===1?a:o>1&&o<5?b:c};
+const dur=n=>{const y=Math.floor(n/12),m=n%12;return [y?y+' '+plural(y,'год','года','лет'):'',m?m+' мес.':''].filter(Boolean).join(' ')||'0 мес.'};
+const durG=n=>{const y=Math.floor(n/12),m=n%12;return [y?y+' '+(y===1?'года':'лет'):'',m?m+' мес.':''].filter(Boolean).join(' ')};
+for(const k in D) {const m=a=>a.map(([d,v])=>[mi(d),v]); D[k].pts=m(D[k].p); if(D[k].v) D[k].val=m(D[k].v)}
+
+function price(c,t){ // плавная (логарифмическая) интерполяция между раундами
+  const a=c.pts; if(t<=a[0][0])return a[0][1];
+  for(let i=1;i<a.length;i++) if(t<=a[i][0]){const[x0,y0]=a[i-1],[x1,y1]=a[i];return y0*Math.pow(y1/y0,(t-x0)/(x1-x0))}
+  return a[a.length-1][1];
+}
+const growth=(c,j,t)=>price(c,t)/price(c,j);
+const vest=m=>m<CLIFF?0:Math.min(m,YEARS)/YEARS;
+// сколько месяцев надо проработать, чтобы закреплённая часть стоила $50 млн
+const needMonths=(c,j,P)=>Math.max(CLIFF,Math.ceil(YEARS*GOAL/(P*growth(c,j,NOW))-1e-9));
+
+const S={co:'anthropic'};
+for(const k in D){const o=document.createElement('option');o.value=k;o.textContent=D[k].name;$('co').append(o)}
+
+function setCompany(k){
+  S.co=k; const c=D[k];
+  $('join').min=c.pts[0][0]; $('join').max=NOW-1;
+  $('join').value=k==='anthropic'?mi('2024-01'):c.pts[Math.min(1,c.pts.length-1)][0];
+  $('work').max=YEARS; $('work').value=YEARS; render();
+}
+function render(){
+  const c=D[S.co], j=+$('join').value, P=+$('pack').value, el=NOW-j;
+  $('work').max=Math.min(YEARS,el);
+  const W=+$('work').value, g=growth(c,j,NOW), full=P*g, mine=full*vest(W);
+  $('joinOut').textContent=mLabel(j); $('workOut').textContent=dur(W);
+  $('packOut').textContent=money(P);
+  $('packHint').textContent='Это '+num(P/(price(c.val?{pts:c.val}:c,j)*1000)*100,3)+'% компании на дату прихода';
+  $('source').innerHTML='Последняя цена: '+c.last+'.<br>Источник: <a target="_blank" rel="noopener" href="'+c.src[1]+'">'+c.src[0]+'</a>';
+
+  const ok=mine>=GOAL, need=needMonths(c,j,P);
+  $('verdict').className='verdict '+(ok?'yes':'no');
+  $('vMain').textContent=ok?'Да, его часть стоит '+money(mine):'Пока нет, его часть стоит '+money(mine);
+  let why;
+  if(ok) why='Хватило '+durG(need)+' работы';
+  else if(need<=el&&need<=YEARS) why='Нужно было проработать '+dur(need)+', тогда хватило бы';
+  else { const best=vest(Math.min(el,YEARS)); why= best? 'Даже без ухода из компании нужен пакет от '+money(Math.ceil(GOAL/(g*best)*10)/10)+' при выдаче' : 'Первая часть закрепляется только через год после прихода' }
+  $('vWhy').textContent=why;
+  $('kFull').textContent=money(full); $('kGrow').textContent='в '+num(g,g<10?1:0)+' '+(g<10&&g%1?'раза':plural(Math.round(g),'раз','раза','раз')); $('kVest').textContent=Math.round(vest(W)*100)+'%';
+  draw(c,j,W,P); search(c,P);
+}
+function search(c,P){
+  let last=null; for(let j=c.pts[0][0];j<NOW;j++){const n=needMonths(c,j,P); if(n<=YEARS&&n<=NOW-j) last=j}
+  const role=P<4?'Staff Engineer, Research Scientist':P<9?'Lead, Principal, Head, Director':'VP, Chief, сооснователь';
+  const li=a=>a.map(([k,v])=>'<li><span>'+k+'</span><b>'+v+'</b></li>').join('');
+  $('sTitle').textContent='Кого искать в '+c.name.replace(/ \(.*/,'');
+  $('sList').innerHTML=li([['Пришёл',last===null?'с таким пакетом никто не проходит':'не позже: '+mLabel(last)],['Пакет при выдаче','от '+money(P)],['Должность',role],['Связь с РФ/РБ','вуз, прошлая работа, язык']]);
+  const f=c.pts[0][0], rows=[]; const starts=[f]; for(let y=Math.floor(f/12)+1;y<=2026;y++) starts.push(y*12);
+  starts.filter(j=>NOW-j>=CLIFF).slice(0,5).forEach(j=>{const n=needMonths(c,j,P); rows.push(['Пришёл в '+mLabel(j), n<=YEARS&&n<=NOW-j?'от '+durG(n):n<=YEARS?'ещё не успел':'не хватит'])});
+  $('sYears').innerHTML=li(rows);
+  const q='site:linkedin.com/in '+c.q+' '+UNI; $('query').textContent=q; $('open').href='https://www.google.com/search?q='+encodeURIComponent(q);
+}
+let G=null;
+function draw(c,j,W,P){
+  const box=$('chart'), svg=box.querySelector('svg'), w=box.clientWidth, h=box.clientHeight, L=70,R=150,T=16,B=30;
+  const val=t=>P*growth(c,j,t), own=t=>val(t)*vest(Math.min(t-j,W));
+  const ts=[];for(let t=j;t<=NOW;t++)ts.push(t);
+  const top=Math.max(GOAL*1.25,...ts.map(val))*1.06;
+  const X=t=>L+(t-j)/(NOW-j)*(w-L-R), Y=v=>T+(1-v/top)*(h-T-B);
+  const path=f=>ts.map((t,i)=>(i?'L':'M')+X(t).toFixed(1)+' '+Y(f(t)).toFixed(1)).join('');
+  const raw=top/4, mag=Math.pow(10,Math.floor(Math.log10(raw))), step=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=raw);
+  let s='<g font-family="inherit" font-size="13" fill="#5A6680">';
+  for(let v=0;v<=top;v+=step) { s+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#E3E8EF"/>'; if(Math.abs(Y(v)-Y(GOAL))>13||v===GOAL) s+= v===GOAL?'':'<text x="'+(L-10)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+(v?money(v):'0')+'</text>' }
+  const n=ts.length-1, k=Math.max(1,Math.ceil(n/6)); for(let i=0;i<=n;i+=k) if(n-i>=k*.6||i===n) s+='<text x="'+X(j+i)+'" y="'+(h-8)+'" text-anchor="middle">'+mLabel(j+i)+'</text>';
+  s+='<text x="'+X(NOW)+'" y="'+(h-8)+'" text-anchor="middle">'+mLabel(NOW)+'</text></g>';
+  s+='<path d="'+path(own)+'L'+X(NOW)+' '+Y(0)+'L'+X(j)+' '+Y(0)+'Z" fill="#C9D3FA"/>';
+  s+='<path d="'+path(own)+'" fill="none" stroke="#2B4BD8" stroke-width="2.5"/>';
+  s+='<path d="'+path(val)+'" fill="none" stroke="#14203A" stroke-width="2.5"/>';
+  c.pts.filter(p=>p[0]>j&&p[0]<=NOW).forEach(p=>s+='<circle cx="'+X(p[0])+'" cy="'+Y(val(p[0]))+'" r="4" fill="#fff" stroke="#14203A" stroke-width="2"/>');
+  s+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+Y(GOAL)+'" y2="'+Y(GOAL)+'" stroke="#B8431A" stroke-width="2" stroke-dasharray="6 5"/><text x="'+(L-10)+'" y="'+(Y(GOAL)+4)+'" text-anchor="end" font-size="13" font-weight="700" fill="#B8431A">$50 млн</text>';
+  let y1=Y(val(NOW)), y2=Y(own(NOW)); if(y2-y1<40){const m=(y1+y2)/2;y1=m-20;y2=m+20} if(y2>h-B-16){y2=h-B-16;y1=Math.min(y1,y2-40)} if(y1<T+4){y1=T+4;y2=Math.max(y2,y1+40)}
+  const lab=(y,a,b,col)=>'<text x="'+(w-R+12)+'" y="'+y+'" font-size="13" fill="'+col+'"><tspan>'+a+'</tspan><tspan x="'+(w-R+12)+'" dy="17" font-weight="700" font-size="15">'+b+'</tspan></text>';
+  s+=lab(y1,'Весь пакет',money(val(NOW)),'#14203A')+lab(y2,'Уже его',money(own(NOW)),'#2B4BD8');
+  s+='<line id="cur" y1="'+T+'" y2="'+(h-B)+'" stroke="#5A6680" visibility="hidden"/>';
+  svg.setAttribute('viewBox','0 0 '+w+' '+h); svg.innerHTML=s; G={j,L,R,w,val,own,X};
+}
+$('chart').addEventListener('mousemove',e=>{ if(!G)return; const r=$('chart').getBoundingClientRect(), t=Math.max(G.j,Math.min(NOW,Math.round(G.j+(e.clientX-r.left-G.L)/(G.w-G.L-G.R)*(NOW-G.j)))), x=G.X(t), tip=$('tip');
+  const l=document.getElementById('cur'); l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible');
+  tip.innerHTML='<b>'+mLabel(t)+'</b><br>весь пакет: '+money(G.val(t))+'<br>уже его: '+money(G.own(t)); tip.style.display='block';
+  tip.style.left=(x>G.w/2?x-tip.offsetWidth-12:x+12)+'px'; tip.style.top='20px'; });
+$('chart').addEventListener('mouseleave',()=>{$('tip').style.display='none';document.getElementById('cur')?.setAttribute('visibility','hidden')});
+$('co').addEventListener('change',e=>setCompany(e.target.value));
+$('join').addEventListener('input',()=>{const w=$('work'),full=+w.value>=+w.max; w.max=Math.min(YEARS,NOW-$('join').value); if(full)w.value=w.max; render()});
+['work','pack'].forEach(i=>$(i).addEventListener('input',render));
+$('copy').addEventListener('click',async()=>{const b=$('copy'),t=$('query').textContent;try{await navigator.clipboard.writeText(t);b.textContent='Скопировано'}catch{const r=document.createRange();r.selectNodeContents($('query'));getSelection().removeAllRanges();getSelection().addRange(r);b.textContent='Выделено, нажмите Ctrl+C'}setTimeout(()=>b.textContent='Скопировать',1800)});
+new ResizeObserver(()=>render()).observe($('chart'));
+setCompany('anthropic');
+</script>
+</body>
+</html>
